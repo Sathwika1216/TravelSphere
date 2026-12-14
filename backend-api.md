@@ -1,30 +1,26 @@
- # TravelSphere Backend API Documentation
+# TravelSphere Backend API Documentation
 
-## Overview
+## 1. Overview
 
-TravelSphere uses a Flask-based backend API to generate travel itineraries.
+TravelSphere uses a Flask-based backend API to generate travel itineraries based on user preferences.
 
-The backend exposes an API endpoint that accepts travel preferences such as destination, number of days, budget, and interests, and returns a generated itinerary.
+The API accepts travel details such as destination, number of days, budget, interests, and traveller information. It returns a generated itinerary with traveller metadata and a cost breakdown.
 
----
+## 2. Base URL
 
-## Base URL
-
-When running locally, the API is available at:
+When running locally:
 
 `http://localhost:5000`
 
----
+## 3. API Endpoints
 
-## API Endpoints
-
-### 1. Health Check
+### 3.1 Health Check
 
 **Endpoint:** `GET /`
 
-This endpoint is used to check whether the TravelSphere backend is running.
+Checks whether the TravelSphere backend is running.
 
-#### Response
+**Example Response:**
 
 ```json
 {
@@ -33,206 +29,207 @@ This endpoint is used to check whether the TravelSphere backend is running.
 }
 ```
 
----
-
-### 2. Generate Travel Plan
+### 3.2 Generate Travel Plan
 
 **Endpoint:** `POST /api/travel/plan`
 
-This endpoint generates a travel itinerary based on the user's travel preferences.
+Generates a travel itinerary based on the submitted travel preferences.
 
-#### Request Body
+**Example Request Body:**
 
 ```json
 {
   "destination": "Hyderabad",
   "days": 3,
-  "budget": 10000,
-  "interests": [
-    "food",
-    "history"
+  "budget": 15000,
+  "interests": ["food", "history"],
+  "travellers": [
+    {"name": "Asha"},
+    {"name": "Rohan"}
   ]
 }
 ```
 
-#### Request Parameters
+### Request Parameters
 
 | Parameter | Type | Description |
 |---|---|---|
-| `destination` | String | Destination for the trip |
-| `days` | Integer | Number of days for the trip |
-| `budget` | Integer | Maximum budget for the trip |
-| `interests` | Array | List of travel interests |
+| destination | String | Destination for the trip |
+| days | Integer | Number of days (1–30) |
+| budget | Number | Total trip budget in INR |
+| interests | Array | List of travel interests |
+| travellers | Array | List of traveller details |
+| traveller_count | Integer | Number of travellers, when supplied |
 
----
+## 4. Input Validation
 
-## Input Validation
-
-The API validates the received travel information before generating the itinerary.
+The API validates the submitted travel information before generating an itinerary.
 
 ### Destination
-
-The destination must not be empty.
-
-If no destination is provided, the API returns HTTP status `400`.
-
-```json
-{
-  "error": "Destination is required"
-}
-```
+- Must not be empty.
+- Invalid input returns HTTP 400.
 
 ### Number of Days
-
-The number of days must be between **1 and 30**.
-
-If the value is outside this range, the API returns HTTP status `400`.
-
-```json
-{
-  "error": "Days must be between 1 and 30"
-}
-```
+- Must be between 1 and 30.
+- Values outside this range return HTTP 400.
 
 ### Budget
+- Must be at least ₹100.
+- Values below this amount return HTTP 400.
 
-The budget must be at least **₹100**.
+### Traveller Information
+- At least one traveller is required.
+- A request with zero travellers returns HTTP 400.
 
-If the budget is less than ₹100, the API returns HTTP status `400`.
+**Example Error Response:**
 
 ```json
 {
-  "error": "Budget must be at least ₹100"
+  "error": "At least one traveller is required"
 }
 ```
 
----
+## 5. Default Values
 
-## Default Values
-
-If values are not provided, the backend uses the following defaults:
+The backend supports default values for travel preferences when optional values are not supplied.
 
 | Parameter | Default Value |
 |---|---|
-| `destination` | `Hyderabad` |
-| `days` | `3` |
-| `budget` | `10000` |
-| `interests` | Empty list |
+| destination | Hyderabad |
+| days | 3 |
+| budget | 10000 |
+| interests | Empty list |
 
----
+## 6. Cost Breakdown
 
-## API Processing Flow
+The itinerary generator calculates the travel budget using the following allocation:
 
-The travel planning request follows these steps:
+| Category | Budget Allocation |
+|---|---:|
+| Transport | 35% |
+| Accommodation | 30% |
+| Food | 20% |
+| Activities | 15% |
 
-1. The client sends a `POST` request to `/api/travel/plan`.
+The system also calculates:
+- Total trip cost
+- Number of travellers
+- Cost per person
+
+**Example:** For a total budget of ₹16,000 shared by four travellers, the per-person cost is ₹4,000.
+
+## 7. API Processing Flow
+
+1. The client sends a POST request to `/api/travel/plan`.
 2. The backend reads the JSON request body.
-3. The destination, number of days, budget, and interests are extracted.
-4. The input values are validated.
-5. The backend calls the `generate_itinerary()` function from `itinerary_generator.py`.
-6. The generated itinerary is returned as a JSON response.
+3. Travel preferences and traveller information are extracted.
+4. Input values are validated.
+5. The backend calls `generate_itinerary()` from `itinerary_generator.py`.
+6. The itinerary generator prepares the itinerary and cost breakdown.
+7. The generated result is returned as a JSON response.
 
----
-
-## Error Handling
+## 8. Error Handling
 
 The API handles different types of errors.
 
 ### Invalid Input
-
-If an input value cannot be converted to the expected type, the API returns HTTP status `400`.
-
-```json
-{
-  "error": "Invalid input: ..."
-}
-```
+Returns HTTP 400 when submitted values are invalid.
 
 ### Missing Request Body
-
-If the request does not contain a valid body, the API returns HTTP status `400`.
-
-```json
-{
-  "error": "Request body required"
-}
-```
+Returns HTTP 400 when the request body is missing or invalid.
 
 ### Server Error
+Returns HTTP 500 if an unexpected error occurs during itinerary generation.
 
-If an unexpected error occurs while generating the itinerary, the API returns HTTP status `500`.
+## 9. CORS
 
-```json
-{
-  "error": "Failed to generate itinerary. Please try again."
-}
-```
+The backend uses Flask-CORS to allow cross-origin requests, enabling communication between the frontend and Flask backend.
 
----
-
-## CORS
-
-The backend uses Flask-CORS to allow cross-origin requests.
-
-This allows the TravelSphere frontend to communicate with the Flask backend.
-
----
-
-## Environment Variables
+## 10. Environment Variables
 
 The backend loads environment variables from a `.env` file when available.
 
 | Variable | Description |
 |---|---|
-| `PORT` | Port on which the Flask server runs |
-| `FLASK_DEBUG` | Enables or disables Flask debug mode |
-| `GEMINI_API_KEY` | API key used by the itinerary generation component when configured |
+| PORT | Port used by the Flask server |
+| FLASK_DEBUG | Enables or disables Flask debug mode |
+| GEMINI_API_KEY | API key used for Gemini-based itinerary generation |
 
-The default port is `5000`.
+The default port is 5000.
 
----
+## 11. Backend Components
 
-## Running the Backend
+### app.py
 
-The backend can be started using the project's startup configuration.
+Responsible for:
+- Creating the Flask application
+- Configuring CORS
+- Defining API routes
+- Validating travel requests
+- Calling the itinerary generator
+- Returning JSON responses
+
+### itinerary_generator.py
+
+Responsible for:
+- Generating travel itineraries
+- Preparing mock itineraries when Gemini is unavailable
+- Calculating cost breakdowns
+- Processing traveller information
+
+## 12. Database Design
+
+A proposed SQLite database schema is provided under the `database/` directory.
+
+The schema includes:
+
+- `users`
+- `trips`
+- `travellers`
+- `itineraries`
+- `cost_breakdowns`
+
+The schema defines primary keys, foreign keys, and constraints to support data consistency.
+
+Sample records are available in `database/sample_data.sql`.
+
+**Note:** The database schema is a proposed design for Issue #7. It is not currently integrated into the Flask application's runtime.
+
+## 13. Testing
+
+API test cases are maintained in:
+
+`tests/test_travel_api.py`
+
+The tests cover:
+- Cost breakdown calculation
+- Group traveller metadata
+- Zero-traveller validation
+- Successful group trip generation
+- Health-check endpoint
+- Empty destination validation
+- Invalid number of days
+- Budget validation
+
+## 14. Running the Backend
+
+Start the Flask application using the project's configured startup command.
 
 When the application starts successfully, the API is available at:
 
 `http://localhost:5000`
 
-The health-check endpoint can then be accessed using:
+The health-check endpoint can be accessed using:
 
 `GET /`
 
----
+## 15. Summary
 
-## Backend Components
+The TravelSphere backend provides a Flask REST API for travel itinerary generation, input validation, group traveller support, and cost calculation.
 
-### `app.py`
+The main itinerary endpoint is:
 
-The main Flask application.
-
-It is responsible for:
-
-- Creating the Flask application
-- Configuring CORS
-- Defining API routes
-- Receiving and validating travel requests
-- Calling the itinerary generator
-- Returning JSON responses
-
-### `itinerary_generator.py`
-
-This module contains the `generate_itinerary()` function used by the backend to generate the travel itinerary.
-
----
-
-## Summary
-
-The TravelSphere backend provides a REST API for travel itinerary generation.
-
-The main endpoint is:
-
+`POST /api/travel/plan`
 `POST /api/travel/plan`
 
 It accepts travel preferences and passes them to the itinerary generation module, returning the generated itinerary as JSON.
