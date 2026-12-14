@@ -1,4 +1,3 @@
-
 from app import app
 from itinerary_generator import calculate_cost_breakdown, generate_itinerary
 
